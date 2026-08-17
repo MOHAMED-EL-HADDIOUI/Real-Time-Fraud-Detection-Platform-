@@ -1,5 +1,9 @@
 # Real-Time Fraud Detection Platform
 
+<p align="center">
+  <img src="docs/logo.svg" alt="Real-Time Fraud Detection Platform logo" width="180">
+</p>
+
 A complete reference implementation of a real-time fraud detection platform: low-latency online decisioning, stateful event processing, batch features consistent with the online stream, supervised training, a local feature store, contract validation, drift monitoring, containerization, Terraform infrastructure, CI/CD, and a web console.
 
 Developed by **[Mohamed El Haddioui](https://www.linkedin.com/in/mohamed-el-haddioui-ba8ba8170/)** — [LinkedIn](https://www.linkedin.com/in/mohamed-el-haddioui-ba8ba8170/) · [Portfolio](https://mohamedelhaddioui.netlify.app/) · [E-mail](mailto:mohamedelhaddiouioffcile@gmail.com)
