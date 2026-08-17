@@ -164,7 +164,7 @@ export const useStore = create<AppState>((set, get) => ({
         observed_at: new Date().toISOString(),
       })
     } catch {
-      // Feedback is in-memory only server-side; keep the local label regardless.
+      // Network failure (or API-key mismatch); keep the optimistic local label.
     }
   },
 

@@ -14,7 +14,9 @@ from fastapi.responses import JSONResponse, PlainTextResponse
 
 from ..config import settings
 from ..contracts.schemas import FeedbackEvent, ScoreRequest, ScoreResponse
+from ..decisions import DecisionStore
 from ..features import StatefulFeatureProcessor
+from ..feedback import FeedbackStore
 from ..models import Transaction
 from ..monitoring.metrics import registry
 from ..scoring import ArtifactRiskScorer, BaselineRiskScorer
@@ -30,7 +32,8 @@ if settings.model_path and Path(settings.model_path).exists():
     _scorer = ArtifactRiskScorer(Path(settings.model_path), model_version=settings.model_version)
 else:
     _scorer = BaselineRiskScorer(model_version=settings.model_version)
-_feedback: dict[str, int] = {}
+_feedback_store = FeedbackStore(Path(settings.feedback_path))
+_decision_store = DecisionStore(Path(settings.decisions_path))
 
 
 def _authorize(api_key: str | None) -> None:
@@ -113,7 +116,9 @@ def score(request: ScoreRequest, x_api_key: str | None = Header(default=None)) -
         registry.increment("fraud_duplicate_transactions_total")
         raise HTTPException(status_code=409, detail="duplicate transaction_id")
     decision = _scorer.score(features)
+    _decision_store.record(decision)
     registry.increment("fraud_score_requests_total")
+    registry.increment("fraud_decisions_persisted_total")
     registry.increment(f"fraud_decisions_total{{decision=\"{decision.decision}\"}}")
     registry.set_gauge("fraud_last_score", decision.fraud_score)
     return ScoreResponse(
@@ -128,6 +133,6 @@ def score(request: ScoreRequest, x_api_key: str | None = Header(default=None)) -
 @app.post("/v1/feedback")
 def feedback(event: FeedbackEvent, x_api_key: str | None = Header(default=None)) -> dict[str, str]:
     _authorize(x_api_key)
-    _feedback[event.transaction_id] = event.label
+    _feedback_store.record(event.transaction_id, event.label, event.observed_at.isoformat())
     registry.increment("fraud_feedback_events_total")
     return {"status": "accepted", "transaction_id": event.transaction_id}

@@ -74,12 +74,40 @@ def train(events_path: Path, artifact_dir: Path) -> dict[str, float | str]:
     return metrics
 
 
+def write_merged_training_events(lines: list[str], replay_dir: Path) -> Path:
+    """Materialize base events + feedback labels as one training file."""
+    merged_path = replay_dir / "training_events_merged.jsonl"
+    merged_path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return merged_path
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("events_path", type=Path)
     parser.add_argument("--artifact-dir", type=Path, default=Path("artifacts/model"))
+    parser.add_argument(
+        "--replay-dir",
+        type=Path,
+        default=None,
+        help="Optional replay dir; rows from its labeled.jsonl (feedback labels) are appended to the training events",
+    )
     args = parser.parse_args()
-    print(train(args.events_path, args.artifact_dir))
+
+    events_path = args.events_path
+    if args.replay_dir is not None:
+        extra = args.replay_dir / "labeled.jsonl"
+        if extra.exists():
+            merged = [
+                line
+                for source in (args.events_path, extra)
+                for line in source.read_text(encoding="utf-8").splitlines()
+                if line.strip()
+            ]
+            print(f"merged {len(merged)} training rows from {args.events_path} and {extra}")
+            events_path = write_merged_training_events(merged, args.replay_dir)
+        else:
+            print(f"no labeled.jsonl in {args.replay_dir}; training on {args.events_path} only")
+    print(train(events_path, args.artifact_dir))
 
 
 if __name__ == "__main__":

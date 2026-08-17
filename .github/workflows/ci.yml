@@ -19,7 +19,16 @@ jobs:
       - run: python -m fraud_platform.cli --output-dir artifacts
       - run: python -m fraud_platform.batch.train data/sample_labeled.jsonl --artifact-dir /tmp/fraud-model
       - run: test -s /tmp/fraud-model/model.joblib
-      - run: python -m fraud_platform.monitoring.cli artifacts/features.jsonl artifacts/features.jsonl --field amount
+      - run: python -m fraud_platform.monitoring.cli artifacts/features_reference.jsonl artifacts/features.jsonl --snapshot-of artifacts/features.jsonl
+      - run: python -m fraud_platform.monitoring.cli artifacts/features_reference.jsonl artifacts/features.jsonl --field amount
+      - name: feedback loop smoke (label -> replay -> retrain)
+        run: |
+          python -m fraud_platform.labeling
+          python -m fraud_platform.cli --output-dir artifacts
+          test -s artifacts/labeled.jsonl
+          python -m fraud_platform.batch.train data/sample_labeled.jsonl --replay-dir artifacts --artifact-dir /tmp/fraud-model-loop
+          test -s /tmp/fraud-model-loop/model.joblib
+          test -s /tmp/fraud-model-loop/manifest.json
 
   frontend:
     runs-on: ubuntu-latest

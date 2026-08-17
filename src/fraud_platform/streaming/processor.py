@@ -11,10 +11,13 @@ from ..models import Transaction
 class CheckpointedStreamProcessor:
     """Local reference adapter for a Kinesis/Flink keyed stream processor."""
 
-    def __init__(self, checkpoint_path: Path) -> None:
+    def __init__(self, checkpoint_path: Path, resume_from_checkpoint: bool = True) -> None:
         self.checkpoint_path = checkpoint_path
         self.processor = StatefulFeatureProcessor()
-        self.last_sequence = self._load_checkpoint()
+        # A fresh local replay always restarts the stream (deterministic full
+        # output); a live consumer sets ``resume_from_checkpoint`` to skip
+        # records it already processed.
+        self.last_sequence = self._load_checkpoint() if resume_from_checkpoint else -1
 
     def process_records(self, records: Iterable[tuple[int, Transaction]]) -> list[dict[str, object]]:
         output: list[dict[str, object]] = []
@@ -23,7 +26,7 @@ class CheckpointedStreamProcessor:
                 continue
             features = self.processor.process(transaction)
             self.last_sequence = sequence
-            self._save_checkpoint()
+            self.save_checkpoint()
             if features is not None:
                 output.append(features.to_dict())
         return output
@@ -33,7 +36,7 @@ class CheckpointedStreamProcessor:
             return -1
         return int(self.checkpoint_path.read_text(encoding="utf-8"))
 
-    def _save_checkpoint(self) -> None:
+    def save_checkpoint(self) -> None:
         self.checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
         self.checkpoint_path.write_text(str(self.last_sequence), encoding="utf-8")
 

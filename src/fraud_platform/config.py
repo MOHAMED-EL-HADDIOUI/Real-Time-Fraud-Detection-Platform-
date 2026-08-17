@@ -11,6 +11,8 @@ class Settings:
     environment: str = os.getenv("FRAUD_ENVIRONMENT", "dev")
     api_key: str = os.getenv("FRAUD_API_KEY", "")
     model_path: str | None = os.getenv("FRAUD_MODEL_PATH") or None
+    feedback_path: str = os.getenv("FRAUD_FEEDBACK_PATH", "artifacts/feedback.jsonl")
+    decisions_path: str = os.getenv("FRAUD_DECISIONS_PATH", "artifacts/decisions_online.jsonl")
 
 
 settings = Settings()

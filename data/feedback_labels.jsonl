@@ -1,0 +1,5 @@
+{"transaction_id": "tx-003", "label": 1, "observed_at": "2026-01-16T09:00:00+00:00"}
+{"transaction_id": "tx-004", "label": 1, "observed_at": "2026-01-16T09:05:00+00:00"}
+{"transaction_id": "tx-001", "label": 0, "observed_at": "2026-01-16T09:10:00+00:00"}
+{"transaction_id": "tx-002", "label": 0, "observed_at": "2026-01-16T09:12:00+00:00"}
+{"transaction_id": "tx-005", "label": 0, "observed_at": "2026-01-16T09:15:00+00:00"}

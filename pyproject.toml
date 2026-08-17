@@ -20,6 +20,8 @@ dependencies = [
 fraud-replay = "fraud_platform.cli:main"
 fraud-train = "fraud_platform.batch.train:main"
 fraud-monitor = "fraud_platform.monitoring.cli:main"
+fraud-label-demo = "fraud_platform.labeling:main"
+fraud-synthetic = "fraud_platform.synthetic:main"
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

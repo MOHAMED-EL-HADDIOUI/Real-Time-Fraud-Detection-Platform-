@@ -17,8 +17,12 @@ class FileFeatureStore:
         if self.path.exists():
             self._data = json.loads(self.path.read_text(encoding="utf-8"))
 
-    def put(self, entity_id: str, features: dict[str, Any]) -> None:
+    def put(self, entity_id: str, features: dict[str, Any], flush: bool = True) -> None:
         self._data[entity_id] = features
+        if flush:
+            self._flush()
+
+    def flush(self) -> None:
         self._flush()
 
     def get(self, entity_id: str) -> dict[str, Any] | None:

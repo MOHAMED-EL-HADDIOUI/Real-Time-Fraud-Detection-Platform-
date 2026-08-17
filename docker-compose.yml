@@ -8,6 +8,13 @@ services:
     environment:
       FRAUD_MODEL_VERSION: ${FRAUD_MODEL_VERSION:-baseline-v1}
       FRAUD_LOG_LEVEL: ${FRAUD_LOG_LEVEL:-INFO}
+      FRAUD_API_KEY: ${FRAUD_API_KEY:-}
+      FRAUD_MODEL_PATH: ${FRAUD_MODEL_PATH:-}
+      FRAUD_FEEDBACK_PATH: ${FRAUD_FEEDBACK_PATH:-/app/artifacts/feedback/feedback.jsonl}
+      FRAUD_DECISIONS_PATH: ${FRAUD_DECISIONS_PATH:-/app/artifacts/feedback/decisions_online.jsonl}
+    volumes:
+      - ./artifacts/model:/app/artifacts/model:ro
+      - ./artifacts/feedback:/app/artifacts/feedback
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8080/health')"]
       interval: 10s

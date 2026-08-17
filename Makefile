@@ -9,14 +9,30 @@ test:
 compile:
 	$(PYTHON) -m compileall -q src
 
+label-demo:
+	PYTHONPATH=src $(PYTHON) -m fraud_platform.labeling
+
 replay:
 	PYTHONPATH=src $(PYTHON) -m fraud_platform.cli --output-dir artifacts
 
 train:
 	PYTHONPATH=src $(PYTHON) -m fraud_platform.batch.train data/sample_labeled.jsonl --artifact-dir artifacts/model
 
+retrain:
+	PYTHONPATH=src $(PYTHON) -m fraud_platform.batch.train data/sample_labeled.jsonl --replay-dir artifacts --artifact-dir artifacts/model
+
+synthetic:
+	PYTHONPATH=src $(PYTHON) -m fraud_platform.synthetic --output artifacts/synthetic_labeled.jsonl
+
+train-synthetic: synthetic
+	PYTHONPATH=src $(PYTHON) -m fraud_platform.batch.train artifacts/synthetic_labeled.jsonl --artifact-dir artifacts/model
+
+snapshot-ref:
+	PYTHONPATH=src $(PYTHON) -m fraud_platform.monitoring.cli artifacts/features_reference.jsonl artifacts/features.jsonl --snapshot-of artifacts/features.jsonl
+
 monitor:
-	PYTHONPATH=src $(PYTHON) -m fraud_platform.monitoring.cli artifacts/features.jsonl artifacts/features.jsonl --field amount
+	@test -f artifacts/features_reference.jsonl || $(MAKE) snapshot-ref
+	PYTHONPATH=src $(PYTHON) -m fraud_platform.monitoring.cli artifacts/features_reference.jsonl artifacts/features.jsonl --field amount
 
 api:
 	PYTHONPATH=src uvicorn fraud_platform.api.app:app --host 0.0.0.0 --port 8080

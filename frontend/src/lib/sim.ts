@@ -16,13 +16,23 @@ const MIN = 60_000
 const WINDOW_5M = 5 * MIN
 const WINDOW_1H = 60 * MIN
 
+// Same memory bounds as StatefulFeatureProcessor. Forgetting a seen id only
+// trades away duplicate protection after it left every window.
+const MAX_SEEN_IDS = 100_000
+const MAX_EVENTS_PER_ENTITY = 10_000
+
 const seen = new Set<string>()
+const seenOrder: string[] = []
 const customerEvents = new Map<string, { time: number; amount: number }[]>()
 const merchantEvents = new Map<string, { time: number; amount: number }[]>()
 const customerCountries = new Map<string, { time: number; country: string }[]>()
 
 function evict<T extends { time: number }>(events: T[], cutoff: number): void {
   while (events.length > 0 && events[0].time < cutoff) events.shift()
+}
+
+function cap<T>(events: T[]): void {
+  while (events.length > MAX_EVENTS_PER_ENTITY) events.shift()
 }
 
 function windowOf<K>(map: Map<K, { time: number; amount: number }[]>, key: K): { time: number; amount: number }[] {
@@ -39,6 +49,7 @@ function countriesOf(key: string): { time: number; country: string }[] {
 
 export function resetSimulatorState(): void {
   seen.clear()
+  seenOrder.length = 0
   customerEvents.clear()
   merchantEvents.clear()
   customerCountries.clear()
@@ -48,7 +59,13 @@ export function resetSimulatorState(): void {
 export function scoreLocal(tx: TransactionEvent): ScoreResponse | null {
   const started = performance.now()
   if (seen.has(tx.transaction_id)) return null
+  // Bound the dedup set FIFO, oldest first — same trade-off as the backend.
+  while (seenOrder.length >= MAX_SEEN_IDS) {
+    const oldest = seenOrder.shift()
+    if (oldest !== undefined) seen.delete(oldest)
+  }
   seen.add(tx.transaction_id)
+  seenOrder.push(tx.transaction_id)
 
   const t = Date.parse(tx.event_time)
   const customers = windowOf(customerEvents, tx.customer_id)
@@ -71,6 +88,9 @@ export function scoreLocal(tx: TransactionEvent): ScoreResponse | null {
   customers.push({ time: t, amount: tx.amount })
   merchants.push({ time: t, amount: tx.amount })
   countries.push({ time: t, country: tx.country })
+  cap(customers)
+  cap(merchants)
+  cap(countries)
 
   // BaselineRiskScorer._score_value, verbatim coefficients
   const raw =
