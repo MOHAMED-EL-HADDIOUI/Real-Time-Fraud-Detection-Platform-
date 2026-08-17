@@ -1,7 +1,38 @@
 # Real-Time Fraud Detection Platform
 
 <p align="center">
-  <img src="docs/logo.svg" alt="Real-Time Fraud Detection Platform logo" width="180">
+<img width="150" height="150" alt="logo" src="https://github.com/user-attachments/assets/59735100-4fe2-40f3-bdf3-d9febb30a00a" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="logoTitle">
+  <title id="logoTitle">Real-Time Fraud Detection Platform</title>
+  <defs>
+    <linearGradient id="shieldFill" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#3b82f6"/>
+      <stop offset="1" stop-color="#1e3a8a"/>
+    </linearGradient>
+    <linearGradient id="shieldRim" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#93c5fd"/>
+      <stop offset="1" stop-color="#2563eb"/>
+    </linearGradient>
+  </defs>
+
+  <!-- Shield -->
+  <path d="M128 14 L234 52 V122 C234 192 192 234 128 252 C64 234 22 192 22 122 V52 Z"
+        fill="url(#shieldFill)" stroke="url(#shieldRim)" stroke-width="6" stroke-linejoin="round"/>
+
+  <!-- Radar arcs -->
+  <g fill="none" stroke="#ffffff" stroke-width="11" stroke-linecap="round" opacity="0.95">
+    <path d="M105.5 127 A26 26 0 0 1 150.5 127"/>
+    <path d="M88.2 117 A46 46 0 0 1 167.8 117"/>
+    <path d="M70.8 107 A66 66 0 0 1 185.2 107"/>
+  </g>
+
+  <!-- Radar sweep arm + detected anomaly blip -->
+  <line x1="128" y1="140" x2="103" y2="97" stroke="#ffffff" stroke-width="5" stroke-linecap="round" opacity="0.55"/>
+  <circle cx="103" cy="97" r="8" fill="#fbbf24"/>
+
+  <!-- Radar origin -->
+  <circle cx="128" cy="140" r="10" fill="#ffffff"/>
+</svg>
 </p>
 
 A complete reference implementation of a real-time fraud detection platform: low-latency online decisioning, stateful event processing, batch features consistent with the online stream, supervised training, a local feature store, contract validation, drift monitoring, containerization, Terraform infrastructure, CI/CD, and a web console.
