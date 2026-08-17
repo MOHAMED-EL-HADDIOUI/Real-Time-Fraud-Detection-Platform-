@@ -55,7 +55,7 @@ PYTHONPATH=src python3 -m fraud_platform.batch.train \
   --artifact-dir artifacts/model
 ```
 
-Le fichier `data/sample_labeled.jsonl` est uniquement une fixture de démonstration. Pour une évaluation sérieuse, il faut utiliser un dataset métier validé, une séparation temporelle stricte et des labels dont la définition opérationnelle est documentée.
+Le fichier `data/sample_labeled.jsonl` est uniquement une fixture de démonstration (4 lignes). Pour un entraînement réaliste, `make train-synthetic` génère un jeu synthétique déterministe (~1 800 lignes, fraudes en rafales avec sauts de pays et montants élevés) via `fraud_platform.synthetic` et entraîne le modèle dessus (ROC-AUC ≈ 0,99, non dégénéré). Pour une évaluation finale en production, il faut utiliser un dataset métier validé, une séparation temporelle stricte et des labels dont la définition opérationnelle est documentée.
 
 ## Tests et validation
 

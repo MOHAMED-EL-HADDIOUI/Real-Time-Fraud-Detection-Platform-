@@ -59,6 +59,7 @@ Developed by **[Mohamed El Haddioui](https://www.linkedin.com/in/mohamed-el-hadd
 - [Common Commands](#common-commands)
 - [API](#api)
 - [Batch Training](#batch-training)
+- [Feedback Loop](#feedback-loop)
 - [Drift Monitoring](#drift-monitoring)
 - [Docker](#docker)
 - [Infrastructure & CI/CD](#infrastructure--cicd)
@@ -98,8 +99,12 @@ The central constraint: **the online path and the batch path must compute the sa
 │   ├── batch/                #   Supervised training (sklearn)
 │   ├── contracts/            #   Versioned Pydantic schemas
 │   ├── monitoring/           #   Drift (PSI), Prometheus metrics, CLI
-│   ├── streaming/            #   Stateful processor with checkpoints
-│   ├── features.py           #   Point-in-time sliding windows
+│   ├── streaming/            #   Checkpointed replay processor (wired into the replay pipeline)
+│   ├── features.py           #   Point-in-time sliding windows (bounded memory)
+│   ├── feedback.py           #   Persistent feedback label store (JSONL)
+│   ├── decisions.py          #   Persistent online decision store (JSONL)
+│   ├── labeling.py           #   Demo label import for the feedback loop
+│   ├── synthetic.py          #   Deterministic synthetic labeled transactions (training data)
 │   ├── scoring.py            #   Baseline scorer + artifact-based scorer
 │   └── pipeline.py, cli.py   #   Local replay and orchestration
 ├── frontend/                 # React web console (Vite + TypeScript + Tailwind)
@@ -167,9 +172,14 @@ The API URL and API key are configured in the console's **Connection** panel. Pr
 | `make api` | Start the FastAPI server on port 8080 |
 | `make ui` | Start the web console (dev) on port 5173 |
 | `make ui-build` | Production build of the console |
-| `make replay` | Local streaming replay → `artifacts/*.jsonl` + `metrics.json` |
+| `make replay` | Local streaming replay → `artifacts/*.jsonl` + `metrics.json` (merges feedback labels into `labeled.jsonl`) |
 | `make train` | Batch training on `data/sample_labeled.jsonl` |
-| `make monitor` | PSI drift check on `artifacts/features.jsonl` |
+| `make label-demo` | Import demo labels from `data/feedback_labels.jsonl` into the feedback store |
+| `make retrain` | Batch training on the base fixture **plus** feedback labels from the replay |
+| `make synthetic` | Generate a deterministic synthetic labeled dataset → `artifacts/synthetic_labeled.jsonl` (seed 7, ~1,800 rows) |
+| `make train-synthetic` | Batch training on the synthetic dataset (realistic metrics: ROC-AUC ≈ 0.99, not a degenerate 1.0) |
+| `make snapshot-ref` | Pin the current features as the drift reference baseline (`artifacts/features_reference.jsonl`) |
+| `make monitor` | PSI drift check of `artifacts/features.jsonl` against the pinned reference (baseline auto-created on first run) |
 | `make test` | Run the pytest suite |
 | `make compile` | Compilation check of `src/` |
 | `make compose-up` / `make compose-down` | Local Docker stack |
@@ -180,8 +190,8 @@ The API URL and API key are configured in the console's **Connection** panel. Pr
 |---|---|---|
 | `GET` | `/health` | Status + model version |
 | `GET` | `/metrics` | Metrics in Prometheus format |
-| `POST` | `/v1/score` | Score a transaction (API key required if `FRAUD_API_KEY` is set) |
-| `POST` | `/v1/feedback` | Record a `0`/`1` label for a transaction |
+| `POST` | `/v1/score` | Score a transaction (API key required if `FRAUD_API_KEY` is set); every decision is persisted to `decisions_online.jsonl` for audit |
+| `POST` | `/v1/feedback` | Record a `0`/`1` label for a transaction (persisted to the feedback store) |
 
 Example request:
 
@@ -205,17 +215,42 @@ PYTHONPATH=src python3 -m fraud_platform.batch.train \
   data/sample_labeled.jsonl --artifact-dir artifacts/model
 ```
 
-> `data/sample_labeled.jsonl` is a demonstration fixture. For a serious evaluation, use a validated business dataset, a strict temporal split, and labels with a documented operational definition.
+> `data/sample_labeled.jsonl` is a 4-row demonstration fixture. For a realistic evaluation, use the synthetic generator or a validated business dataset:
+>
+> ```bash
+> make train-synthetic   # 1,832 rows, ~1.7% fraud; ROC-AUC ≈ 0.99 on the time-ordered split
+> # or
+> make synthetic         # just (re)generate artifacts/synthetic_labeled.jsonl
+> PYTHONPATH=src python3 -m fraud_platform.batch.train \
+>   artifacts/synthetic_labeled.jsonl --artifact-dir artifacts/model
+> ```
+>
+> The generator (`fraud_platform.synthetic`) is deterministic per seed: fraud is injected as rapid bursts with new-country jumps and high amounts, while legitimate traffic overlaps (travel, large purchases), so the model learns real signal instead of reporting a degenerate ROC-AUC of 1.0.
+
+## Feedback Loop
+
+Labels recorded through `POST /v1/feedback` (or the **Fraud** / **Legit** buttons in the web console) are persisted to a JSONL store (`FRAUD_FEEDBACK_PATH`, default `artifacts/feedback.jsonl`) — the latest label per transaction wins. Every live decision is likewise appended to `artifacts/decisions_online.jsonl` (`FRAUD_DECISIONS_PATH`), so decisions and the labels that annotate them are both retained. The replay merges those labels into `artifacts/labeled.jsonl`, and batch training can consume them, closing the loop end to end:
+
+```bash
+make label-demo   # seed demo labels (mimics analyst feedback)
+make replay       # replay + merge labels -> artifacts/labeled.jsonl
+make retrain      # train on base fixture + feedback labels -> artifacts/model/
+make api          # set FRAUD_MODEL_PATH to serve the new model (see Docker section)
+```
+
+Console-driven variant: run `make api` + `make ui`, label decisions in the Dashboard, then run the same `make replay` → `make retrain` sequence. `data/feedback_labels.jsonl` uses the same row shape as `/v1/feedback` so operational labels can be imported the same way.
 
 ## Drift Monitoring
 
 ```bash
-make monitor
+make snapshot-ref   # pin the current feature set as the reference baseline (optional; auto-created by make monitor)
+make monitor        # compare artifacts/features.jsonl against artifacts/features_reference.jsonl
 # or
 fraud-monitor <reference.jsonl> <current.jsonl> --field amount
+fraud-monitor artifacts/features_reference.jsonl artifacts/features.jsonl --snapshot-of artifacts/features.jsonl
 ```
 
-Computes a PSI and returns an `ok` or `alert` status (threshold 0.20), usable by a CI step or an operational collector.
+Computes a PSI and returns an `ok` or `alert` status (threshold 0.20), usable by a CI step or an operational collector. The baseline is a pinned snapshot: `make monitor` creates it on first run and then compares every later replay against it — re-pin with `make snapshot-ref` whenever a distribution shift is accepted as the new normal.
 
 ## Docker
 
@@ -239,7 +274,7 @@ The workflow `.github/workflows/ci.yml` compiles the code, runs the tests, valid
 make test
 ```
 
-The suite covers API contracts, duplicate handling, point-in-time correctness, the feature store, replay checkpoints, monitoring, HTTP metrics, and API key protection. The last validated run contains **9 passing tests**. See [`docs/final-validation-report.md`](docs/final-validation-report.md).
+The suite covers API contracts, duplicate handling, point-in-time correctness, bounded-memory eviction, the feature store, replay checkpoints (including resume), monitoring (including the drift baseline snapshot), HTTP metrics, API key protection, decision persistence, the feedback loop (persistence, re-labeling, replay merge, retrain), and the synthetic data generator (determinism, row shape, non-degenerate training metrics). The last validated run contains **28 passing tests**. See [`docs/final-validation-report.md`](docs/final-validation-report.md).
 
 ## Security & Operations
 
