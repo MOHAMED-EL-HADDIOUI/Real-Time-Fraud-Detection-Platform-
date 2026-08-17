@@ -3,7 +3,6 @@
 <p align="center">
 <img width="150" height="150" alt="logo" src="https://github.com/user-attachments/assets/59735100-4fe2-40f3-bdf3-d9febb30a00a" />
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-labelledby="logoTitle">
-  <title id="logoTitle">Real-Time Fraud Detection Platform</title>
   <defs>
     <linearGradient id="shieldFill" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#3b82f6"/>
