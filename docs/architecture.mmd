@@ -1,0 +1,20 @@
+flowchart LR
+    A[Transaction producer / replay] --> B[Ingestion stream]
+    B --> C[Stateful feature processor]
+    C --> D[Online feature store]
+    D --> E[Risk scoring endpoint]
+    E --> F{Decision engine}
+    F --> G[Approve]
+    F --> H[Review]
+    F --> I[Decline]
+    C --> J[Feature archive]
+    A --> K[Raw event archive]
+    K --> L[Offline feature computation]
+    L --> M[Training dataset]
+    M --> N[Model training]
+    N --> E
+    F --> O[Decision + label archive]
+    O --> M
+    C --> P[Quality and drift metrics]
+    E --> P
+    P --> Q[Alerts and dashboard]

@@ -1,0 +1,100 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
+
+  /* Surfaces */
+  --color-bg: #0a0c10;
+  --color-panel: #11141a;
+  --color-panel-2: #171b23;
+  --color-edge: #232833;
+  --color-edge-strong: #323a49;
+
+  /* Ink */
+  --color-ink: #e8eaf0;
+  --color-ink-dim: #9aa3b2;
+  --color-ink-faint: #5f6878;
+
+  /* Signals */
+  --color-accent: #6ea8fe;
+  --color-approve: #34d399;
+  --color-review: #fbbf24;
+  --color-decline: #fb7185;
+
+  /* Motion — strong curves, never default CSS easings */
+  --ease-out-strong: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out-strong: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+body {
+  background: var(--color-bg);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: color-mix(in srgb, var(--color-accent) 30%, transparent);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--color-edge-strong) transparent;
+}
+
+@layer components {
+  .card {
+    @apply rounded-xl border border-edge bg-panel;
+  }
+
+  .btn-primary,
+  .btn-ghost,
+  .btn-danger {
+    @apply inline-flex cursor-pointer items-center justify-center gap-2 rounded-lg px-3.5 py-2 text-sm font-medium select-none
+      transition-[transform,background-color,border-color,color,opacity] duration-150 ease-out-strong
+      active:scale-[0.97] disabled:pointer-events-none disabled:opacity-50;
+  }
+
+  .btn-primary {
+    @apply bg-accent text-[#0a0c10] hover:bg-[#8db9ff];
+  }
+
+  .btn-ghost {
+    @apply border border-edge bg-transparent text-ink-dim hover:border-edge-strong hover:bg-panel-2 hover:text-ink;
+  }
+
+  .btn-danger {
+    @apply border border-decline/30 bg-decline/10 text-decline hover:bg-decline/20;
+  }
+
+  .field {
+    @apply w-full rounded-lg border border-edge bg-bg px-3 py-2 text-sm text-ink outline-none
+      transition-[border-color,box-shadow] duration-150 ease-out-strong
+      placeholder:text-ink-faint focus:border-accent/60 focus:ring-2 focus:ring-accent/20;
+  }
+
+  .label {
+    @apply mb-1.5 block text-[11px] font-medium tracking-[0.08em] text-ink-faint uppercase;
+  }
+
+  .chip {
+    @apply inline-flex items-center gap-1.5 rounded-md border border-edge bg-panel-2 px-2 py-1 text-[11px] font-medium text-ink-dim;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

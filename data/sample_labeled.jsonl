@@ -1,0 +1,4 @@
+{"transaction":{"transaction_id":"train-001","customer_id":"cust-1","event_time":"2026-01-01T10:00:00+00:00","amount":25.0,"currency":"EUR","country":"FR","merchant_id":"m-1","channel":"web"},"label":0}
+{"transaction":{"transaction_id":"train-002","customer_id":"cust-1","event_time":"2026-01-01T10:01:00+00:00","amount":35.0,"currency":"EUR","country":"FR","merchant_id":"m-1","channel":"mobile"},"label":0}
+{"transaction":{"transaction_id":"train-003","customer_id":"cust-2","event_time":"2026-01-01T10:02:00+00:00","amount":850.0,"currency":"EUR","country":"DE","merchant_id":"m-2","channel":"web"},"label":1}
+{"transaction":{"transaction_id":"train-004","customer_id":"cust-3","event_time":"2026-01-01T10:03:00+00:00","amount":900.0,"currency":"EUR","country":"US","merchant_id":"m-3","channel":"api"},"label":1}

@@ -1,0 +1,10 @@
+{
+  "env": {
+    "ANTHROPIC_BASE_URL": "https://api.tokenrouter.com",
+    "ANTHROPIC_AUTH_TOKEN": "sk-Ul7UunCWP6lcZCAh7yJ5cNHG1M64YDjuXBnWC3senMEFpqat",
+    "ANTHROPIC_DEFAULT_SONNET_MODEL": "qwen/qwen3.8-max-free",
+    "ANTHROPIC_DEFAULT_OPUS_MODEL": "qwen/qwen3.8-max-free",
+    "ANTHROPIC_DEFAULT_HAIKU_MODEL": "qwen/qwen3.8-max-free"
+  },
+  "model": "qwen/qwen3.8-max-free"
+}

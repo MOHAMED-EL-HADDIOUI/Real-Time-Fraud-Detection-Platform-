@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "fraud-detection-platform"
+version = "0.1.0"
+description = "Local prototype of a point-in-time-correct real-time fraud detection pipeline"
+requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.110",
+  "uvicorn>=0.29",
+  "pydantic>=2.0",
+  "pandas>=2.0",
+  "scikit-learn>=1.3",
+  "joblib>=1.3",
+]
+
+[project.scripts]
+fraud-replay = "fraud_platform.cli:main"
+fraud-train = "fraud_platform.batch.train:main"
+fraud-monitor = "fraud_platform.monitoring.cli:main"
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
