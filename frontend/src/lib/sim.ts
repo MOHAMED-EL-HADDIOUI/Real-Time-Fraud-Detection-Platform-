@@ -16,6 +16,36 @@ const MIN = 60_000
 const WINDOW_5M = 5 * MIN
 const WINDOW_1H = 60 * MIN
 
+// FX snapshot mirrored from src/fraud_platform/features.py (FX_TO_EUR).
+// Amounts are normalized to EUR so the high-amount threshold means
+// ">= 500 EUR equivalent" regardless of currency.
+const FX_TO_EUR: Record<string, number> = {
+  USD: 0.92,
+  GBP: 1.17,
+  CHF: 1.06,
+  CAD: 0.66,
+  AUD: 0.6,
+  JPY: 0.0058,
+  CNY: 0.13,
+  INR: 0.011,
+  BRL: 0.16,
+  MXN: 0.052,
+  SEK: 0.088,
+  NOK: 0.085,
+  DKK: 0.134,
+  PLN: 0.23,
+  TRY: 0.028,
+  ZAR: 0.051,
+  AED: 0.25,
+  SAR: 0.245,
+}
+const FALLBACK_FX_RATE = 1
+
+function toEurAmount(amount: number, currency: string): number {
+  const rate = FX_TO_EUR[currency.toUpperCase()] ?? FALLBACK_FX_RATE
+  return Math.round(amount * rate * 1e6) / 1e6
+}
+
 // Same memory bounds as StatefulFeatureProcessor. Forgetting a seen id only
 // trades away duplicate protection after it left every window.
 const MAX_SEEN_IDS = 100_000
@@ -78,15 +108,16 @@ export function scoreLocal(tx: TransactionEvent): ScoreResponse | null {
 
   // Features computed BEFORE the current event is appended (point-in-time correct)
   const known = new Set(countries.map((c) => c.country))
+  const amountEur = toEurAmount(tx.amount, tx.currency)
   const count5m = customers.length
   const sum5m = customers.reduce((acc, e) => acc + e.amount, 0)
   const distinctCountries1h = known.size
   const merchant5m = merchants.length
   const isNewCountry = known.has(tx.country) ? 0 : 1
-  const isHighAmount = tx.amount >= HIGH_AMOUNT ? 1 : 0
+  const isHighAmount = amountEur >= HIGH_AMOUNT ? 1 : 0
 
-  customers.push({ time: t, amount: tx.amount })
-  merchants.push({ time: t, amount: tx.amount })
+  customers.push({ time: t, amount: amountEur })
+  merchants.push({ time: t, amount: amountEur })
   countries.push({ time: t, country: tx.country })
   cap(customers)
   cap(merchants)

@@ -89,7 +89,7 @@ The local prototype and the AWS target share the same responsibilities layer by 
 | Infrastructure | Terraform | AWS S3, Kinesis, DynamoDB, SageMaker, CloudWatch |
 | Delivery | GitHub Actions | CI/CD with validation, tests, and image build |
 
-The central constraint: **the online path and the batch path must compute the same features**, respecting point-in-time correctness (no temporal leakage) and idempotency by `transaction_id`. See [`docs/architecture.md`](docs/architecture.md).
+The central constraint: **the online path and the batch path must compute the same features**, respecting point-in-time correctness (no temporal leakage) and idempotency by `transaction_id`. See [`docs/architecture.md`](docs/architecture.md). Amounts are additionally normalized to EUR equivalents via a static FX snapshot (`features.py::FX_TO_EUR`, mirrored in the console simulator) so velocity sums and the high-amount threshold are currency-agnostic; a production deployment must source live rates.
 
 ## Project Structure
 
@@ -180,6 +180,7 @@ The API URL and API key are configured in the console's **Connection** panel. Pr
 | `make train-synthetic` | Batch training on the synthetic dataset (realistic metrics: ROC-AUC ≈ 0.99, not a degenerate 1.0) |
 | `make snapshot-ref` | Pin the current features as the drift reference baseline (`artifacts/features_reference.jsonl`) |
 | `make monitor` | PSI drift check of `artifacts/features.jsonl` against the pinned reference (baseline auto-created on first run) |
+| `make monitor-scores` | Drift check of live score distribution and decision mix against a pinned decisions baseline |
 | `make test` | Run the pytest suite |
 | `make compile` | Compilation check of `src/` |
 | `make compose-up` / `make compose-down` | Local Docker stack |
@@ -202,7 +203,7 @@ curl -X POST http://localhost:8080/v1/score \
   -d '{"transaction":{"transaction_id":"curl-001","customer_id":"cust-1","event_time":"2026-01-01T10:00:00Z","amount":42.5,"currency":"EUR","country":"FR","merchant_id":"m-1","channel":"web"}}'
 ```
 
-Response: `transaction_id`, `fraud_score`, `decision` (`approve`/`review`/`decline`), `model_version`, `latency_ms`. An already-processed `transaction_id` returns `409`.
+Response: `transaction_id`, `fraud_score`, `decision` (`approve`/`review`/`decline`), `model_version`, `latency_ms`. An already-processed `transaction_id` replays the original decision with `"duplicate": true` (HTTP 409 only if the original decision record is no longer available), so client retries are always safe — duplicate protection is even restored from the decision log after a restart. Requests are rate-limited per client (`FRAUD_RATE_LIMIT_PER_MIN`, default 300/min) and browser origins are restricted via CORS (`FRAUD_CORS_ORIGINS`, default the Vite dev server on :5173). Set `FRAUD_FSYNC=0` to trade per-write crash durability for throughput on the decision/feedback stores.
 
 ## Batch Training
 
@@ -225,7 +226,7 @@ PYTHONPATH=src python3 -m fraud_platform.batch.train \
 >   artifacts/synthetic_labeled.jsonl --artifact-dir artifacts/model
 > ```
 >
-> The generator (`fraud_platform.synthetic`) is deterministic per seed: fraud is injected as rapid bursts with new-country jumps and high amounts, while legitimate traffic overlaps (travel, large purchases), so the model learns real signal instead of reporting a degenerate ROC-AUC of 1.0.
+> The generator (`fraud_platform.synthetic`) is deterministic per seed: fraud is injected as rapid bursts with new-country jumps and high amounts, while legitimate traffic overlaps (travel, large purchases), so the model learns real signal instead of reporting a degenerate ROC-AUC of 1.0. Note that the injected fraud pattern deliberately overlaps the detector's feature signals, so the reported ROC-AUC ≈ 0.99 is **pipeline-grade evidence** (end-to-end training/evaluation works), not an expectation of production performance — validate with real labeled history before trusting the numbers.
 
 ## Feedback Loop
 
@@ -250,7 +251,7 @@ fraud-monitor <reference.jsonl> <current.jsonl> --field amount
 fraud-monitor artifacts/features_reference.jsonl artifacts/features.jsonl --snapshot-of artifacts/features.jsonl
 ```
 
-Computes a PSI and returns an `ok` or `alert` status (threshold 0.20), usable by a CI step or an operational collector. The baseline is a pinned snapshot: `make monitor` creates it on first run and then compares every later replay against it — re-pin with `make snapshot-ref` whenever a distribution shift is accepted as the new normal.
+Computes a PSI and returns an `ok` or `alert` status (threshold 0.20), usable by a CI step or an operational collector. The baseline is a pinned snapshot: `make monitor` creates it on first run and then compares every later replay against it — re-pin with `make snapshot-ref` whenever a distribution shift is accepted as the new normal. Repeatable `--field` flags monitor several numeric features in one call, and `--categorical` compares non-numeric mixes (e.g. the approve/review/decline decision mix) via total variation distance. Score and decision-mix drift on live traffic can be monitored the same way with `make monitor-scores` (pins `artifacts/decisions_reference.jsonl` from the replay's `decisions.jsonl`, then checks both `fraud_score` and the decision mix).
 
 ## Docker
 

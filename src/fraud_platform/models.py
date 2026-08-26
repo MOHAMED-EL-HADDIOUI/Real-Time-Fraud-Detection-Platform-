@@ -2,7 +2,9 @@ from __future__ import annotations
 
 from dataclasses import asdict, dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
+
+DecisionKind = Literal["approve", "review", "decline"]
 
 
 @dataclass(frozen=True)
@@ -17,7 +19,7 @@ class Transaction:
     channel: str
 
     @classmethod
-    def from_dict(cls, payload: dict[str, Any]) -> "Transaction":
+    def from_dict(cls, payload: dict[str, Any]) -> Transaction:
         try:
             event_time = datetime.fromisoformat(str(payload["event_time"]).replace("Z", "+00:00"))
         except (ValueError, KeyError) as e:
@@ -63,7 +65,7 @@ class Decision:
     transaction_id: str
     event_time: datetime
     fraud_score: float
-    decision: str
+    decision: DecisionKind
     model_version: str
     latency_ms: float
 

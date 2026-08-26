@@ -49,5 +49,12 @@ def test_training_on_synthetic_data_is_not_degenerate(tmp_path: Path) -> None:
     assert metrics["roc_auc"] >= 0.90
     assert metrics["roc_auc"] < 1.0
     assert metrics["average_precision"] >= 0.80
+    assert metrics["metrics_valid"] is True
+    # Fairness report: per-country error/selection rates on the held-out split.
+    fairness = metrics["fairness"]
+    assert fairness["column"] == "country"
+    assert len(fairness["groups"]) > 1
+    disparity = fairness["disparity"]
+    assert disparity["tpr_ratio_max"] is None or disparity["tpr_ratio_max"] >= 1
     assert (tmp_path / "model" / "model.joblib").exists()
     assert (tmp_path / "model" / "manifest.json").exists()

@@ -32,9 +32,10 @@ const decisionColors: Record<DecisionKind, string> = {
   decline: 'var(--color-decline)',
 }
 
-export function outcomeBadgeKind(outcome: { response: { decision: DecisionKind } | null; source: ScoreSource }): 'approve' | 'review' | 'decline' | 'dup' | 'error' {
+export function outcomeBadgeKind(outcome: { response: { decision: DecisionKind; duplicate?: boolean } | null; source: ScoreSource }): 'approve' | 'review' | 'decline' | 'dup' | 'error' {
   if (outcome.source === 'error') return 'error'
-  return outcome.response ? outcome.response.decision : 'dup'
+  if (!outcome.response || outcome.response.duplicate) return 'dup'
+  return outcome.response.decision
 }
 
 export function ScoreBar({ score, decision }: { score: number; decision: DecisionKind }) {

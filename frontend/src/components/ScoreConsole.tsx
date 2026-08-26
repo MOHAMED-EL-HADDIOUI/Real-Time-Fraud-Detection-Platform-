@@ -60,10 +60,12 @@ export function ScoreConsole() {
   const [form, setForm] = useState<FormState>(blankForm)
   const [busy, setBusy] = useState(false)
   const streamRef = useRef<number | null>(null)
-  const [streaming, setStreaming] = useState(false)
 
   const mode = useStore((s) => s.mode)
   const decisions = useStore((s) => s.decisions)
+  const streaming = useStore((s) => s.streaming)
+  const setStreaming = useStore((s) => s.setStreaming)
+  const scoredTotal = useStore((s) => s.kpi.total)
   const latest = decisions[0]
 
   const set = (patch: Partial<FormState>) => setForm((f) => ({ ...f, ...patch }))
@@ -127,7 +129,7 @@ export function ScoreConsole() {
           </span>
         </div>
 
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-1 min-[26rem]:grid-cols-2 gap-3">
           <div className="col-span-2">
             <label className="label" htmlFor="tx-id">Transaction ID</label>
             <input id="tx-id" className="field font-mono text-xs" value={form.transaction_id}
@@ -161,12 +163,13 @@ export function ScoreConsole() {
             </div>
           </div>
           <div className="col-span-2">
-            <label className="label">Channel</label>
-            <div className="grid grid-cols-4 gap-1.5">
+            <label className="label" id="channel-label">Channel</label>
+            <div className="grid grid-cols-4 gap-1.5" role="group" aria-labelledby="channel-label">
               {(['web', 'mobile', 'pos', 'api'] as const).map((ch) => (
                 <button
                   key={ch}
                   onClick={() => set({ channel: ch })}
+                  aria-pressed={form.channel === ch}
                   className={clsx(
                     'rounded-lg border px-2 py-1.5 text-xs font-medium transition-colors duration-150',
                     form.channel === ch
@@ -227,7 +230,7 @@ export function ScoreConsole() {
             onClick={stopStream}
             className="absolute top-4 right-4 chip cursor-pointer transition-colors hover:border-edge-strong"
           >
-            <span className="size-1.5 animate-pulse rounded-full bg-review" /> streaming · {useStore.getState().kpi.total} scored
+            <span className="size-1.5 animate-pulse rounded-full bg-review" /> streaming · {scoredTotal} scored
           </button>
         )}
       </section>
@@ -241,6 +244,7 @@ function ResultPanel() {
   const { tx, outcome, latency_ms } = latest
   const response = outcome.response
   const badge = decisionBadge({ kind: outcomeBadgeKind(outcome) })
+  const isDuplicate = response?.duplicate ?? false
 
   return (
     <motion.div
@@ -258,7 +262,7 @@ function ResultPanel() {
         <span className={badge}>{labelFor(outcome)}</span>
       </div>
 
-      {response ? (
+      {response && !isDuplicate ? (
         <div className="mt-8 grid gap-8">
           <div className="flex items-end justify-between gap-6">
             <div>
@@ -274,7 +278,7 @@ function ResultPanel() {
 
           <div className="grid grid-cols-3 gap-3">
             <Fact label="Amount">
-              {tx.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })} {tx.currency}
+              {tx.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })} {tx.currency}
             </Fact>
             <Fact label="Model">{response.model_version}</Fact>
             <Fact label="Latency">
@@ -294,7 +298,7 @@ function ResultPanel() {
           <p className="text-sm leading-relaxed text-ink-dim">
             {outcome.source === 'error'
               ? outcome.error
-              : 'This transaction_id was already processed. The feature processor ignored it, so velocity counters are unchanged.'}
+              : 'This transaction_id was already processed. The original decision was replayed — velocity counters are unchanged.'}
           </p>
         </div>
       )}
@@ -311,9 +315,9 @@ function Fact({ label, children }: { label: string; children: ReactNode }) {
   )
 }
 
-function labelFor(outcome: { response: { decision: string } | null; source: string }): string {
+function labelFor(outcome: { response: { decision: string; duplicate?: boolean } | null; source: string }): string {
   if (outcome.source === 'error') return 'Error'
-  if (!outcome.response) return 'Duplicate'
+  if (!outcome.response || outcome.response.duplicate) return 'Duplicate'
   const map: Record<string, string> = { approve: 'Approve', review: 'Review', decline: 'Decline' }
   return map[outcome.response.decision] ?? outcome.response.decision
 }

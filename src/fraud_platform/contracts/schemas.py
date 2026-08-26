@@ -1,9 +1,11 @@
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import UTC, datetime, timedelta
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+MAX_FUTURE_SKEW = timedelta(minutes=5)
 
 
 class TransactionEvent(BaseModel):
@@ -23,6 +25,17 @@ class TransactionEvent(BaseModel):
     def uppercase_code(cls, value: str) -> str:
         return value.upper()
 
+    @field_validator("event_time")
+    @classmethod
+    def bounded_future_skew(cls, value: datetime) -> datetime:
+        # A single far-future timestamp would evict every sliding window in the
+        # shared feature processor, so requests may only be modestly ahead of
+        # server time. Naive timestamps are interpreted as UTC.
+        event_time = value if value.tzinfo is not None else value.replace(tzinfo=UTC)
+        if event_time > datetime.now(UTC) + MAX_FUTURE_SKEW:
+            raise ValueError("event_time is more than 5 minutes in the future")
+        return value
+
 
 class ScoreRequest(BaseModel):
     transaction: TransactionEvent
@@ -34,6 +47,7 @@ class ScoreResponse(BaseModel):
     decision: Literal["approve", "review", "decline"]
     model_version: str
     latency_ms: float
+    duplicate: bool = False
 
 
 class FeedbackEvent(BaseModel):

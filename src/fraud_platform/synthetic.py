@@ -10,6 +10,11 @@ Only raw transactions (with labels) are emitted; batch training re-derives the
 temporal features via ``StatefulFeatureProcessor``, preserving online/batch
 feature parity. The generator is fully seeded, so a given seed always yields the
 same dataset.
+
+Caveat: the injected fraud bursts intentionally use the same signals the
+features capture (velocity, new country, high amount), so evaluation metrics on
+this data validate the training pipeline end to end — they are not an estimate
+of production detection performance.
 """
 
 from __future__ import annotations
@@ -17,7 +22,7 @@ from __future__ import annotations
 import argparse
 import json
 import random
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 COUNTRIES = ["FR", "DE", "ES", "IT", "GB", "CA", "US", "BR", "NG", "JP"]
@@ -45,7 +50,7 @@ def generate_synthetic_events(
     separable.
     """
     rng = random.Random(seed)
-    base = start or datetime(2026, 2, 1, tzinfo=timezone.utc)
+    base = start or datetime(2026, 2, 1, tzinfo=UTC)
     window_seconds = int(window_hours * 3600)
     merchants = [f"m-{i:03d}" for i in range(1, 41)]
     rows: list[tuple[datetime, dict[str, object], int]] = []
@@ -67,7 +72,7 @@ def generate_synthetic_events(
         def make_row_for(event_time: datetime, amount: float, country: str, merchant_id: str, channel: str, label: int) -> None:
             transaction = {
                 "transaction_id": next_id(),
-                "customer_id": cust,
+                "customer_id": cust,  # noqa: B023 - only invoked within the same loop iteration
                 "event_time": event_time.isoformat(),
                 "amount": round(amount, 2),
                 "currency": "EUR",

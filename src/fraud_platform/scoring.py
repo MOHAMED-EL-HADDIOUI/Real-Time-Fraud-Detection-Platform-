@@ -4,7 +4,7 @@ from pathlib import Path
 from time import perf_counter
 
 from .feature_columns import FEATURE_COLUMNS
-from .models import Decision, Features
+from .models import Decision, DecisionKind, Features
 
 
 class BaselineRiskScorer:
@@ -29,17 +29,18 @@ class BaselineRiskScorer:
         return self._decision(features, fraud_score, round((perf_counter() - started) * 1000, 4))
 
     def _decision(self, features: Features, fraud_score: float, latency_ms: float) -> Decision:
+        outcome: DecisionKind
         if fraud_score >= self.decline_threshold:
-            decision = "decline"
+            outcome = "decline"
         elif fraud_score >= self.review_threshold:
-            decision = "review"
+            outcome = "review"
         else:
-            decision = "approve"
+            outcome = "approve"
         return Decision(
             transaction_id=features.transaction_id,
             event_time=features.event_time,
             fraud_score=fraud_score,
-            decision=decision,
+            decision=outcome,
             model_version=self.model_version,
             latency_ms=latency_ms,
         )
@@ -48,9 +49,24 @@ class BaselineRiskScorer:
 class ArtifactRiskScorer(BaselineRiskScorer):
     def __init__(self, artifact_path: Path, model_version: str = "logistic-v1", **kwargs) -> None:
         super().__init__(model_version=model_version, **kwargs)
+        import hashlib
+
         import joblib
         import pandas as pd
 
+        # Defense in depth for pickle deserialization: when a sibling
+        # manifest.json exists, refuse to load a tampered artifact. (The API's
+        # lifespan hook performs the same check at startup.)
+        manifest_path = artifact_path.parent / "manifest.json"
+        if manifest_path.exists():
+            import json
+
+            expected_sha256 = json.loads(manifest_path.read_text(encoding="utf-8")).get("sha256")
+            actual_sha256 = hashlib.sha256(artifact_path.read_bytes()).hexdigest()
+            if expected_sha256 != actual_sha256:
+                raise RuntimeError(
+                    f"model artifact sha256 mismatch for {artifact_path} - refusing to load"
+                )
         self._model = joblib.load(artifact_path)
         self._dataframe = pd.DataFrame
 

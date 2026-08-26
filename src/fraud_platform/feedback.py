@@ -23,8 +23,9 @@ class FeedbackStore:
     previously committed labels.
     """
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, fsync: bool = True) -> None:
         self.path = path
+        self.fsync = fsync
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = Lock()
 
@@ -37,7 +38,8 @@ class FeedbackStore:
             with self.path.open("a", encoding="utf-8") as handle:
                 handle.write(row + "\n")
                 handle.flush()
-                os.fsync(handle.fileno())
+                if self.fsync:
+                    os.fsync(handle.fileno())
 
     def labels(self) -> dict[str, int]:
         return read_labels(self.path)

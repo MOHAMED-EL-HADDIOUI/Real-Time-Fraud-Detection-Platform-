@@ -22,6 +22,8 @@ interface AppState {
   view: View
   conn: ConnState
   health: HealthResponse | null
+  /** True while the stream simulator is running — surfaced in the header. */
+  streaming: boolean
 
   decisions: DecisionRow[]
   kpi: {
@@ -39,10 +41,11 @@ interface AppState {
   setApiKey: (key: string) => void
   setMode: (mode: Mode) => void
   setView: (view: View) => void
+  setStreaming: (streaming: boolean) => void
   checkConn: () => Promise<void>
 
   recordDecision: (tx: TransactionEvent, outcome: ScoreOutcome, latencyMs: number) => void
-  setFeedback: (transactionId: string, label: 0 | 1) => Promise<void>
+  setFeedback: (transactionId: string, label: 0 | 1) => Promise<boolean>
   clearFeed: () => void
 }
 
@@ -70,7 +73,8 @@ function pushBucket(outcome: ScoreOutcome): void {
   }
   const bucket = buckets[buckets.length - 1]
   bucket.total += 1
-  if (outcome.response) {
+  // Duplicate replays carry a decision but no new evidence — exclude them.
+  if (outcome.response && !outcome.response.duplicate) {
     if (outcome.response.decision !== 'approve') bucket.flagged += 1
     bucket.scoreSum += outcome.response.fraud_score
   }
@@ -83,6 +87,7 @@ export const useStore = create<AppState>((set, get) => ({
   view: 'score',
   conn: 'unknown',
   health: null,
+  streaming: false,
 
   decisions: [],
   kpi: {
@@ -106,6 +111,7 @@ export const useStore = create<AppState>((set, get) => ({
   },
   setMode: (mode) => set({ mode }),
   setView: (view) => set({ view }),
+  setStreaming: (streaming) => set({ streaming }),
 
   checkConn: async () => {
     const { baseUrl } = get()
@@ -128,7 +134,9 @@ export const useStore = create<AppState>((set, get) => ({
       kpi.total += 1
       kpi.latencySum += latencyMs
       kpi.latencyCount += 1
-      if (outcome.response) {
+      if (outcome.response?.duplicate) {
+        kpi.duplicates += 1
+      } else if (outcome.response) {
         switch (outcome.response.decision) {
           case 'approve':
             kpi.approved += 1
@@ -163,8 +171,17 @@ export const useStore = create<AppState>((set, get) => ({
         label,
         observed_at: new Date().toISOString(),
       })
+      return true
     } catch {
-      // Network failure (or API-key mismatch); keep the optimistic local label.
+      // Roll back so the UI never shows a label the backend rejected or lost.
+      set((state) => ({
+        decisions: state.decisions.map((row) =>
+          row.tx.transaction_id === transactionId && row.outcome.response && row.feedback === label
+            ? { ...row, feedback: undefined }
+            : row,
+        ),
+      }))
+      return false
     }
   },
 

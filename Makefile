@@ -9,6 +9,12 @@ test:
 compile:
 	$(PYTHON) -m compileall -q src
 
+lint:
+	$(PYTHON) -m ruff check src tests
+
+typecheck:
+	$(PYTHON) -m mypy src/fraud_platform
+
 label-demo:
 	PYTHONPATH=src $(PYTHON) -m fraud_platform.labeling
 
@@ -33,6 +39,14 @@ snapshot-ref:
 monitor:
 	@test -f artifacts/features_reference.jsonl || $(MAKE) snapshot-ref
 	PYTHONPATH=src $(PYTHON) -m fraud_platform.monitoring.cli artifacts/features_reference.jsonl artifacts/features.jsonl --field amount
+
+snapshot-scores:
+	PYTHONPATH=src $(PYTHON) -m fraud_platform.monitoring.cli artifacts/decisions_reference.jsonl artifacts/decisions.jsonl --snapshot-of artifacts/decisions.jsonl
+
+monitor-scores:
+	@test -f artifacts/decisions_reference.jsonl || $(MAKE) snapshot-scores
+	PYTHONPATH=src $(PYTHON) -m fraud_platform.monitoring.cli artifacts/decisions_reference.jsonl artifacts/decisions.jsonl --field fraud_score
+	PYTHONPATH=src $(PYTHON) -m fraud_platform.monitoring.cli artifacts/decisions_reference.jsonl artifacts/decisions.jsonl --categorical decision
 
 api:
 	PYTHONPATH=src uvicorn fraud_platform.api.app:app --host 0.0.0.0 --port 8080

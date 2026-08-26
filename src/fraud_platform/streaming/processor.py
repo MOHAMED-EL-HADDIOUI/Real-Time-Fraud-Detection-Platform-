@@ -1,8 +1,10 @@
 from __future__ import annotations
 
 import json
+import os
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable
+from tempfile import NamedTemporaryFile
 
 from ..features import StatefulFeatureProcessor
 from ..models import Transaction
@@ -38,7 +40,13 @@ class CheckpointedStreamProcessor:
 
     def save_checkpoint(self) -> None:
         self.checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
-        self.checkpoint_path.write_text(str(self.last_sequence), encoding="utf-8")
+        # Atomic replace, so a crash mid-write cannot leave a torn checkpoint.
+        with NamedTemporaryFile("w", encoding="utf-8", dir=self.checkpoint_path.parent, delete=False) as handle:
+            handle.write(str(self.last_sequence))
+            handle.flush()
+            os.fsync(handle.fileno())
+            temporary_path = Path(handle.name)
+        temporary_path.replace(self.checkpoint_path)
 
 
 def write_stream_output(rows: list[dict[str, object]], output_path: Path) -> None:

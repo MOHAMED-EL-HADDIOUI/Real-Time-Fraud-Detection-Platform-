@@ -88,6 +88,7 @@ export function Header({ onOpenConn }: { onOpenConn: () => void }) {
   const mode = useStore((s) => s.mode)
   const baseUrl = useStore((s) => s.baseUrl)
   const health = useStore((s) => s.health)
+  const streaming = useStore((s) => s.streaming)
 
   useEffect(() => {
     if (mode === 'api') void useStore.getState().checkConn()
@@ -95,7 +96,7 @@ export function Header({ onOpenConn }: { onOpenConn: () => void }) {
 
   return (
     <header className="sticky top-0 z-40 border-b border-edge bg-bg/85 backdrop-blur-md">
-      <div className="mx-auto flex h-14 max-w-6xl items-center gap-4 px-5">
+      <div className="mx-auto flex min-h-14 max-w-6xl flex-wrap items-center gap-x-4 gap-y-1.5 px-5 py-2">
         <div className="flex items-center gap-2.5">
           <div className="flex size-7 items-center justify-center rounded-lg bg-accent/15 text-accent">
             <svg viewBox="0 0 20 20" fill="none" className="size-4">
@@ -110,7 +111,12 @@ export function Header({ onOpenConn }: { onOpenConn: () => void }) {
           <ViewTabs />
         </div>
 
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          {streaming && (
+            <span className="chip" title="Stream simulator is running (Score view)">
+              <span className="size-1.5 animate-pulse rounded-full bg-review" /> streaming
+            </span>
+          )}
           {mode === 'api' && health && (
             <span className="chip" title="Backend model version">
               <span className="text-ink-faint">model</span> {health.model_version}

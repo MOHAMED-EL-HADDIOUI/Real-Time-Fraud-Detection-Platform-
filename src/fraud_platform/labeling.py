@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import argparse
 import json
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 from .config import settings
@@ -31,7 +31,7 @@ def _read(path: Path) -> list[tuple[str, int, str]]:
         if not line.strip():
             continue
         row = json.loads(line)
-        observed_at = str(row.get("observed_at") or datetime.now(timezone.utc).isoformat())
+        observed_at = str(row.get("observed_at") or datetime.now(UTC).isoformat())
         rows.append((str(row["transaction_id"]), int(row["label"]), observed_at))
     return rows
 

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from fraud_platform.feedback import FeedbackStore, read_labels
@@ -52,7 +52,7 @@ def _feedback_transaction(event_id: str, minute_offset: int, amount: float) -> d
     transaction = Transaction(
         event_id,
         "cust-9",
-        datetime(2026, 2, 1, 12, 0, tzinfo=timezone.utc) + timedelta(minutes=minute_offset),
+        datetime(2026, 2, 1, 12, 0, tzinfo=UTC) + timedelta(minutes=minute_offset),
         amount,
         "EUR",
         "FR",

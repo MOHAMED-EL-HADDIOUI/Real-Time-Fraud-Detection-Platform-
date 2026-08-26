@@ -1,12 +1,12 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 
 from .models import Transaction
 
 
 def sample_transactions() -> list[Transaction]:
-    base = datetime(2026, 1, 15, 12, 0, tzinfo=timezone.utc)
+    base = datetime(2026, 1, 15, 12, 0, tzinfo=UTC)
     rows = [
         Transaction("tx-001", "cust-01", base, 42.50, "EUR", "FR", "m-100", "web"),
         Transaction("tx-002", "cust-01", base + timedelta(minutes=1), 65.00, "EUR", "FR", "m-100", "mobile"),

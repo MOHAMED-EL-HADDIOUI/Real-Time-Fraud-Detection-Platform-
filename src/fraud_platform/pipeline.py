@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import json
 from collections import Counter
+from collections.abc import Iterable
 from pathlib import Path
-from typing import Iterable
 
 from .feature_store import FileFeatureStore
 from .models import Decision, Transaction
@@ -57,9 +57,9 @@ def run_pipeline(
 
     # Raw transactions (not features) so batch training re-derives features itself.
     labeled_rows = [
-        {"transaction": transaction_row, "label": labels[transaction_row["transaction_id"]]}
+        {"transaction": transaction_row, "label": labels[str(transaction_row["transaction_id"])]}
         for transaction_row in transaction_rows
-        if labels and transaction_row["transaction_id"] in labels
+        if labels and str(transaction_row["transaction_id"]) in labels
     ]
     with (output_dir / "labeled.jsonl").open("w", encoding="utf-8") as handle:
         for row in labeled_rows:

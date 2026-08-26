@@ -21,6 +21,8 @@ export interface ScoreResponse {
   decision: DecisionKind
   model_version: string
   latency_ms: number
+  /** True when this transaction_id was already scored — the original decision is replayed. */
+  duplicate?: boolean
 }
 
 export interface FeedbackEvent {

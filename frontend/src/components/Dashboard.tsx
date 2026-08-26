@@ -2,6 +2,7 @@ import { useMemo } from 'react'
 import type { ReactNode } from 'react'
 import NumberFlow from '@number-flow/react'
 import { motion } from 'motion/react'
+import { toast } from 'sonner'
 import {
   Area,
   AreaChart,
@@ -159,6 +160,11 @@ function FeedRow({ row }: { row: DecisionRow }) {
   const kind = outcomeBadgeKind(row.outcome)
   const setFeedback = useStore((s) => s.setFeedback)
   const tx = row.tx
+  const label = async (value: 0 | 1) => {
+    // The optimistic label is rolled back by the store when the write fails.
+    const ok = await setFeedback(tx.transaction_id, value)
+    if (!ok) toast.error('Feedback not saved', { description: `The backend rejected the label for ${tx.transaction_id}.` })
+  }
   return (
     <motion.tr
       layout
@@ -169,7 +175,7 @@ function FeedRow({ row }: { row: DecisionRow }) {
     >
       <td className="px-4 py-2.5 font-mono text-ink-dim">{tx.transaction_id}</td>
       <td className="px-4 py-2.5 tabular-nums text-ink">
-        {tx.amount.toLocaleString('en-US', { minimumFractionDigits: 2 })} <span className="text-ink-faint">{tx.currency}</span>
+        {tx.amount.toLocaleString(undefined, { minimumFractionDigits: 2 })} <span className="text-ink-faint">{tx.currency}</span>
       </td>
       <td className="px-4 py-2.5 text-ink-dim">{tx.country}</td>
       <td className="px-4 py-2.5 text-ink-dim">{tx.channel}</td>
@@ -185,12 +191,12 @@ function FeedRow({ row }: { row: DecisionRow }) {
       <td className="px-4 py-2.5">
         <span className="flex items-center gap-1.5">
           <span className={clsx('size-1.5 rounded-full', sourceDot[row.outcome.source])} title={row.outcome.source} />
-          {row.outcome.response && (
+          {row.outcome.response && !row.outcome.response.duplicate && (
             <span className="flex gap-1">
-              <FeedbackBtn active={row.feedback === 1} onClick={() => void setFeedback(tx.transaction_id, 1)} label="Fraud">
+              <FeedbackBtn active={row.feedback === 1} onClick={() => void label(1)} label="Fraud">
                 !
               </FeedbackBtn>
-              <FeedbackBtn active={row.feedback === 0} onClick={() => void setFeedback(tx.transaction_id, 0)} label="Legit">
+              <FeedbackBtn active={row.feedback === 0} onClick={() => void label(0)} label="Legit">
                 ✓
               </FeedbackBtn>
             </span>
@@ -216,6 +222,8 @@ function FeedbackBtn({
     <button
       onClick={onClick}
       title={`Label as ${label.toLowerCase()}`}
+      aria-label={`Label transaction as ${label.toLowerCase()}`}
+      aria-pressed={active}
       className={clsx(
         'flex size-5 items-center justify-center rounded border text-[10px] font-bold transition-colors duration-150',
         active
@@ -303,7 +311,10 @@ export function Dashboard() {
         <div className="card overflow-hidden">
           <div className="flex items-center justify-between border-b border-edge px-4 py-3">
             <h3 className="text-sm font-semibold">
-              Decision feed <span className="ml-1 font-normal text-ink-faint">{decisions.length}</span>
+              Decision feed{' '}
+              <span className="ml-1 font-normal text-ink-faint">
+                {Math.min(60, decisions.length)} of {decisions.length}
+              </span>
             </h3>
             <button className="btn-ghost px-2.5 py-1 text-xs" onClick={clearFeed} disabled={decisions.length === 0}>
               Clear
@@ -314,16 +325,17 @@ export function Dashboard() {
           ) : (
             <div className="max-h-[26rem] overflow-auto">
               <table className="w-full border-collapse text-left">
+                <caption className="sr-only">Recent scoring decisions, newest first, with analyst feedback controls</caption>
                 <thead className="sticky top-0 z-10 bg-panel">
                   <tr className="border-b border-edge text-[10px] tracking-[0.08em] text-ink-faint uppercase">
-                    <th className="px-4 py-2 font-medium">Transaction</th>
-                    <th className="px-4 py-2 font-medium">Amount</th>
-                    <th className="px-4 py-2 font-medium">Ctry</th>
-                    <th className="px-4 py-2 font-medium">Ch.</th>
-                    <th className="px-4 py-2 font-medium">Decision</th>
-                    <th className="px-4 py-2 font-medium">Score</th>
-                    <th className="px-4 py-2 font-medium">Lat.</th>
-                    <th className="px-4 py-2 font-medium">Src · Label</th>
+                    <th scope="col" className="px-4 py-2 font-medium">Transaction</th>
+                    <th scope="col" className="px-4 py-2 font-medium">Amount</th>
+                    <th scope="col" className="px-4 py-2 font-medium">Ctry</th>
+                    <th scope="col" className="px-4 py-2 font-medium">Ch.</th>
+                    <th scope="col" className="px-4 py-2 font-medium">Decision</th>
+                    <th scope="col" className="px-4 py-2 font-medium">Score</th>
+                    <th scope="col" className="px-4 py-2 font-medium">Lat.</th>
+                    <th scope="col" className="px-4 py-2 font-medium">Src · Label</th>
                   </tr>
                 </thead>
                 <tbody>

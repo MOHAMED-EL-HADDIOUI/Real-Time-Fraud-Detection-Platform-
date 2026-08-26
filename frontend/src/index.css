@@ -14,7 +14,8 @@
   /* Ink */
   --color-ink: #e8eaf0;
   --color-ink-dim: #9aa3b2;
-  --color-ink-faint: #5f6878;
+  /* ≥4.5:1 against panel/panel-2 (WCAG AA for the 11px labels that use it) */
+  --color-ink-faint: #87909f;
 
   /* Signals */
   --color-accent: #6ea8fe;
@@ -43,6 +44,14 @@ body {
 
 ::selection {
   background: color-mix(in srgb, var(--color-accent) 30%, transparent);
+}
+
+/* Keyboard users get a consistent, visible focus ring on every control;
+   text fields opt out via their own focus ring below. */
+button:focus-visible,
+[role='radio']:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
 }
 
 * {

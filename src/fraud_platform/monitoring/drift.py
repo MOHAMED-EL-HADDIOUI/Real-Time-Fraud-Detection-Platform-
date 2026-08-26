@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import math
 from collections import Counter
-from typing import Iterable
+from collections.abc import Iterable
 
 
 def population_stability_index(reference: Iterable[float], current: Iterable[float], bins: int = 10) -> float:
@@ -23,7 +23,7 @@ def population_stability_index(reference: Iterable[float], current: Iterable[flo
 
     ref_dist = distribution(reference_values)
     cur_dist = distribution(current_values)
-    return round(sum((current_share - ref_share) * math.log(current_share / ref_share) for ref_share, current_share in zip(ref_dist, cur_dist)), 6)
+    return round(sum((current_share - ref_share) * math.log(current_share / ref_share) for ref_share, current_share in zip(ref_dist, cur_dist, strict=True)), 6)
 
 
 def missing_rate(rows: Iterable[dict[str, object]], required_fields: Iterable[str]) -> dict[str, float]:
@@ -35,6 +35,28 @@ def missing_rate(rows: Iterable[dict[str, object]], required_fields: Iterable[st
         field: round(sum(1 for row in materialized if row.get(field) in (None, "")) / total, 6)
         for field in required_fields
     }
+
+
+def categorical_distance(reference: Iterable[str], current: Iterable[str]) -> float:
+    """Total variation distance (0..1) between two categorical distributions.
+
+    Suited to non-numeric fields such as the ``decision`` mix, where binning
+    PSI does not apply: identical mixes score 0, disjoint mixes score 1.
+    """
+    reference_values = list(reference)
+    current_values = list(current)
+    if not reference_values or not current_values:
+        return 0.0
+    categories = set(reference_values) | set(current_values)
+
+    def shares(values: list[str]) -> dict[str, float]:
+        counts = Counter(values)
+        total = len(values)
+        return {category: counts.get(category, 0) / total for category in categories}
+
+    ref_shares = shares(reference_values)
+    cur_shares = shares(current_values)
+    return round(0.5 * sum(abs(cur_shares[category] - ref_shares[category]) for category in categories), 6)
 
 
 def drift_alert(psi: float, threshold: float = 0.20) -> dict[str, object]:

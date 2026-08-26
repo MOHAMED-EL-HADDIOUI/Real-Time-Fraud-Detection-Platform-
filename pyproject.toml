@@ -8,12 +8,14 @@ version = "0.1.0"
 description = "Local prototype of a point-in-time-correct real-time fraud detection pipeline"
 requires-python = ">=3.11"
 dependencies = [
-  "fastapi>=0.110",
-  "uvicorn>=0.29",
-  "pydantic>=2.0",
-  "pandas>=2.0",
-  "scikit-learn>=1.3",
-  "joblib>=1.3",
+  # Pinned to the validated set (see docs/final-validation-report.md); bump
+  # deliberately and re-run make test + replay before releasing a bump.
+  "fastapi==0.124.4",
+  "uvicorn==0.33.0",
+  "pydantic==2.12.5",
+  "pandas==3.0.3",
+  "scikit-learn==1.9.0",
+  "joblib==1.5.3",
 ]
 
 [project.scripts]
@@ -25,3 +27,23 @@ fraud-synthetic = "fraud_platform.synthetic:main"
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+# No formatter is configured; long payload/log lines are tolerated, keep
+# everything else strict.
+ignore = ["E501"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["fraud_platform"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+check_untyped_defs = true
+no_implicit_optional = true
+warn_redundant_casts = true

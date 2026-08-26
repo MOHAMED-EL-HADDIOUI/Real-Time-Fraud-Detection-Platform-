@@ -12,6 +12,12 @@ services:
       FRAUD_MODEL_PATH: ${FRAUD_MODEL_PATH:-}
       FRAUD_FEEDBACK_PATH: ${FRAUD_FEEDBACK_PATH:-/app/artifacts/feedback/feedback.jsonl}
       FRAUD_DECISIONS_PATH: ${FRAUD_DECISIONS_PATH:-/app/artifacts/feedback/decisions_online.jsonl}
+      # Origins allowed to call the API from a browser (comma-separated).
+      FRAUD_CORS_ORIGINS: ${FRAUD_CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}
+      # Per-client requests per minute; 0 disables limiting.
+      FRAUD_RATE_LIMIT_PER_MIN: ${FRAUD_RATE_LIMIT_PER_MIN:-300}
+      # Per-write fsync for decision/feedback stores (0 = faster, less durable).
+      FRAUD_FSYNC: ${FRAUD_FSYNC:-1}
     volumes:
       - ./artifacts/model:/app/artifacts/model:ro
       - ./artifacts/feedback:/app/artifacts/feedback

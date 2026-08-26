@@ -1,16 +1,26 @@
 import { toast } from 'sonner'
 import type { DecisionRow } from './store'
 
+const ERROR_COALESCE_MS = 4000
+
+let lastError: { message: string; at: number } | null = null
+
 /** Standardized toasts for score outcomes — one style, predictable placement. */
 export function notifyOutcome(row: DecisionRow): void {
   const { outcome, tx } = row
   if (outcome.source === 'error') {
+    // Coalesce identical failures (e.g. a stream ticking against a dead API)
+    // so an outage produces one toast, not one per tick.
+    const message = outcome.error ?? 'Unknown error'
+    const now = Date.now()
+    if (lastError && lastError.message === message && now - lastError.at < ERROR_COALESCE_MS) return
+    lastError = { message, at: now }
     toast.error('Scoring failed', {
-      description: outcome.error,
+      description: message,
     })
     return
   }
-  if (!outcome.response) {
+  if (!outcome.response || outcome.response.duplicate) {
     toast.warning('Duplicate transaction', {
       description: `${tx.transaction_id} was already processed — velocity counters untouched.`,
     })

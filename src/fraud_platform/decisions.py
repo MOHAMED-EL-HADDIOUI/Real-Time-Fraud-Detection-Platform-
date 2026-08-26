@@ -25,8 +25,9 @@ class DecisionStore:
     crash mid-write cannot corrupt previously committed decisions.
     """
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, fsync: bool = True) -> None:
         self.path = path
+        self.fsync = fsync
         self.path.parent.mkdir(parents=True, exist_ok=True)
         self._lock = Lock()
 
@@ -36,7 +37,15 @@ class DecisionStore:
             with self.path.open("a", encoding="utf-8") as handle:
                 handle.write(row + "\n")
                 handle.flush()
-                os.fsync(handle.fileno())
+                if self.fsync:
+                    os.fsync(handle.fileno())
+
+    def find(self, transaction_id: str) -> dict[str, object] | None:
+        """Most recent decision row for ``transaction_id``, or None."""
+        for row in reversed(read_decisions(self.path)):
+            if row.get("transaction_id") == transaction_id:
+                return row
+        return None
 
     def decisions(self) -> list[dict[str, object]]:
         return read_decisions(self.path)

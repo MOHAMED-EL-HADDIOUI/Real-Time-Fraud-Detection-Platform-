@@ -33,6 +33,7 @@ resource "aws_kinesis_stream" "transactions" {
   shard_count      = var.kinesis_shard_count
   retention_period = 24
   encryption_type  = "KMS"
+  kms_key_id       = aws_kms_key.fraud.arn
   stream_mode_details { stream_mode = "PROVISIONED" }
 }
 
@@ -42,7 +43,10 @@ resource "aws_dynamodb_table" "online_features" {
   hash_key     = "entity_id"
   attribute { name = "entity_id" type = "S" }
   point_in_time_recovery { enabled = true }
-  server_side_encryption { enabled = true }
+  server_side_encryption {
+    enabled     = true
+    kms_key_arn = aws_kms_key.fraud.arn
+  }
 }
 
 resource "aws_iam_role" "sagemaker" {
@@ -100,6 +104,7 @@ resource "aws_sagemaker_endpoint" "fraud" {
 resource "aws_cloudwatch_log_group" "fraud" {
   name              = "/aws/${var.project_name}/${var.environment}"
   retention_in_days = 30
+  kms_key_id        = aws_kms_key.fraud.arn
 }
 
 resource "aws_cloudwatch_metric_alarm" "endpoint_5xx" {
